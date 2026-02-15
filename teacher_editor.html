@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>محرر الاختبارات الاحترافي | النسخة الكاملة 2026</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --primary: #2563eb;
+            --secondary: #1d4ed8;
+            --success: #16a34a;
+            --warning: #ea580c;
+            --danger: #dc2626;
+            --info: #0891b2;
+            --dark: #1f2937;
+            --light: #f9fafb;
+            --gradient: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            --bg: #f8fafc;
+            --sidebar-bg: #ffffff;
+            --card-shadow: 0 10px 25px rgba(0,0,0,0.05);
+            --radius-xl: 30px;
+            --radius-lg: 20px;
+            --passage-card: #fffbeb;
+            --mcq-card: #f0f7ff;
+            --essay-card: #fdf2ff;
+        }
+
+        * { box-sizing: border-box; outline: none; }
+
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: var(--bg);
+            margin: 0;
+            display: flex;
+            min-height: 100vh;
+            color: #1e293b;
+        }
+
+        /* القائمة الجانبية الضخمة */
+        .sidebar {
+            width: 420px;
+            background: var(--sidebar-bg);
+            padding: 40px;
+            border-left: 2px solid #e2e8f0;
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            overflow-y: auto;
+            z-index: 1000;
+            box-shadow: 10px 0 30px rgba(0,0,0,0.02);
+        }
+
+        .sidebar-header { text-align: center; margin-bottom: 40px; }
+        .sidebar-header h2 { font-weight: 900; color: var(--primary); font-size: 1.8rem; margin: 0; }
+        .sidebar-header p { color: #64748b; font-size: 0.9rem; margin-top: 5px; }
+
+        .form-group { margin-bottom: 25px; }
+        .form-group label { display: block; margin-bottom: 10px; font-weight: 800; font-size: 0.95rem; color: #334155; }
+
+        input[type="text"], input[type="number"], select, textarea {
+            width: 100%;
+            padding: 16px 20px;
+            border: 2px solid #e2e8f0;
+            border-radius: var(--radius-lg);
+            font-family: 'Cairo';
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            background: #fcfdff;
+        }
+
+        input:focus, textarea:focus {
+            border-color: var(--primary);
+            background: #fff;
+            box-shadow: 0 0 0 4px rgba(67, 97, 238, 0.1);
+        }
+
+        .action-btns { display: grid; gap: 15px; margin-top: 30px; }
+
+        .btn {
+            width: 100%;
+            padding: 18px;
+            border: none;
+            border-radius: var(--radius-lg);
+            font-family: 'Cairo';
+            font-weight: 800;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            font-size: 1rem;
+        }
+
+        .btn-add { background: var(--primary); color: white; }
+        .btn-add:hover { background: var(--secondary); transform: translateY(-3px); }
+
+        .btn-publish { background: var(--success); color: white; font-size: 1.2rem; margin-top: 20px; box-shadow: 0 10px 20px rgba(16, 185, 129, 0.2); }
+        .btn-publish:hover { background: #059669; transform: scale(1.02); }
+
+        /* منطقة العمل والمساحات المتباعدة */
+        .workspace {
+            flex: 1;
+            padding: 60px 80px;
+            max-width: 1100px;
+            margin: 0 auto;
+        }
+
+        .exam-header-preview {
+            background: white;
+            padding: 50px;
+            border-radius: var(--radius-xl);
+            text-align: center;
+            margin-bottom: 80px; /* مباعدة ضخمة لمنع التداخل */
+            border: 3px dashed var(--primary);
+            box-shadow: var(--card-shadow);
+        }
+
+        .exam-header-preview h1 { font-weight: 900; font-size: 2.2rem; margin: 0; color: #0f172a; }
+
+        /* تنسيق الصناديق حسب النوع */
+        .block-card {
+            background: white;
+            border-radius: var(--radius-xl);
+            padding: 50px;
+            margin-bottom: 100px; /* مباعدة 100 بكسل تضمن عدم التداخل */
+            position: relative;
+            box-shadow: var(--card-shadow);
+            border: 1px solid #e2e8f0;
+            transition: 0.4s ease;
+        }
+
+        .block-card:hover { transform: translateY(-10px); box-shadow: 0 20px 40px rgba(0,0,0,0.08); }
+
+        .block-passage { border-right: 15px solid var(--warning); background-color: var(--passage-bg); }
+        .block-mcq { border-right: 15px solid var(--primary); background-color: var(--mcq-card); }
+        .block-essay { border-right: 15px solid #a855f7; background-color: var(--essay-card); }
+
+        .block-badge {
+            position: absolute;
+            top: -20px;
+            right: 40px;
+            background: #1e293b;
+            color: white;
+            padding: 8px 25px;
+            border-radius: 50px;
+            font-weight: 800;
+            font-size: 0.85rem;
+        }
+
+        .delete-btn {
+            position: absolute;
+            left: 30px;
+            top: 30px;
+            color: var(--danger);
+            cursor: pointer;
+            font-weight: 900;
+            background: #fff1f2;
+            padding: 10px 20px;
+            border-radius: 15px;
+            border: 1px solid var(--danger);
+            transition: 0.3s;
+        }
+
+        .delete-btn:hover { background: var(--danger); color: white; }
+
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+            margin-top: 30px;
+        }
+
+        /* نافذة النجاح المودال */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(12px);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 60px;
+            border-radius: 40px;
+            width: 100%;
+            max-width: 650px;
+            text-align: center;
+            box-shadow: 0 30px 60px rgba(0,0,0,0.3);
+        }
+
+        .link-container {
+            background: #f8fafc;
+            padding: 20px;
+            border-radius: 20px;
+            margin: 20px 0;
+            border: 2px solid #e2e8f0;
+            position: relative;
+            text-align: right;
+        }
+    </style>
+</head>
+<body>
+
+<aside class="sidebar">
+    <div class="sidebar-header">
+        <h2>🛠️ إعداد المنصة</h2>
+        <p>نظام إدارة الاختبارات الذكي 2026</p>
+    </div>
+
+    <div class="form-group">
+        <label>العنوان الرئيسي للاختبار</label>
+        <input type="text" id="ex-title-input" placeholder="مثلاً: اختبار اللغة العربية الشامل">
+    </div>
+
+    <div class="form-group">
+        <label>كود الدخول (Access Code)</label>
+        <input type="text" id="ex-code-input" placeholder="مثلاً: ARABIC-Q1">
+    </div>
+
+    <div class="form-group">
+        <label>مدة الاختبار (بالدقائق)</label>
+        <input type="number" id="ex-time-input" value="45">
+    </div>
+
+    <hr style="border: 0; border-top: 1px solid #eee; margin: 30px 0;">
+
+    <div class="action-btns">
+        <button class="btn btn-add" onclick="addBlock('passage')">📝 إضافة قطعة نصية (فهم)</button>
+        <button class="btn btn-add" onclick="addBlock('mcq')">🔘 إضافة سؤال اختيار متعدد</button>
+        <button class="btn btn-add" onclick="addBlock('essay')">✍️ إضافة سؤال مقالي (كتابة)</button>
+    </div>
+
+    <button class="btn btn-publish" onclick="publishExam()">🚀 نشر الاختبار وتوليد الروابط</button>
+</aside>
+
+<main class="workspace">
+    <div class="exam-header-preview">
+        <h1 id="live-header">عنوان الاختبار سيظهر هنا</h1>
+        <p id="live-details">كود المادة: -- | الوقت المتاح: -- دقيقة</p>
+    </div>
+
+    <div id="blocks-container">
+        </div>
+</main>
+
+<div class="modal-overlay" id="success-modal">
+    <div class="modal-content">
+        <h1 style="color: var(--success); font-weight: 900; font-size: 2.5rem; margin-top: 0;">تم النشر بنجاح! 🎉</h1>
+        <p style="color: #64748b; font-size: 1.1rem;">تم حفظ الاختبار في السحابة وتوليد الروابط التالية:</p>
+        
+        <div class="link-container">
+            <small style="font-weight: 900; color: var(--primary);">🔗 رابط الطلاب (للمشاركة):</small>
+            <div id="res-student-url" style="word-break: break-all; margin-top: 10px; font-weight: 600;">---</div>
+            <button class="btn" style="width: auto; padding: 5px 15px; font-size: 0.8rem; margin-top: 10px;" onclick="copyText('res-student-url')">نسخ الرابط</button>
+        </div>
+
+        <div class="link-container" style="border-color: var(--success);">
+            <small style="font-weight: 900; color: var(--success);">📊 لوحة التحكم (للمعلم فقط):</small>
+            <div id="res-admin-url" style="word-break: break-all; margin-top: 10px; font-weight: 600;">---</div>
+            <button class="btn" style="width: auto; padding: 5px 15px; font-size: 0.8rem; margin-top: 10px; background: var(--success);" onclick="copyText('res-admin-url')">نسخ الرابط</button>
+        </div>
+
+        <button class="btn btn-add" onclick="location.reload()" style="margin-top: 20px;">إنشاء اختبار جديد</button>
+    </div>
+</div>
+
+<script>
+    // إعداد الاتصال بـ Supabase
+    const _supabase = supabase.createClient('https://hnldjfcvztnrhkwjmetf.supabase.co', 'sb_publishable_ldtY51QgRs0yg8sxnqhIkA_0qKvVXMU');
+    
+    let blocks = [];
+    let currentUserId = null;
+
+    // التحقق من تسجيل الدخول
+    (async function checkAuth() {
+        const { data: { session } } = await _supabase.auth.getSession();
+        if (!session) {
+            window.location.href = 'login.html';
+            return;
+        }
+        const role = session.user.user_metadata?.role || session.user.user_metadata?.user_type;
+        if (role && role !== 'teacher') {
+            window.location.href = 'student_dashboard.html';
+            return;
+        }
+        currentUserId = session.user.id;
+    })();
+
+    // تحديث المعاينة الحية فور الكتابة
+    document.getElementById('ex-title-input').addEventListener('input', (e) => {
+        document.getElementById('live-header').innerText = e.target.value || "عنوان الاختبار سيظهر هنا";
+    });
+
+    document.getElementById('ex-code-input').addEventListener('input', (e) => {
+        const time = document.getElementById('ex-time-input').value;
+        document.getElementById('live-details').innerText = `كود المادة: ${e.target.value || '--'} | الوقت المتاح: ${time} دقيقة`;
+    });
+
+    // دالة إضافة صندوق سؤال جديد
+    function addBlock(type, parentId = null) {
+        const id = 'blk_' + Math.random().toString(36).substr(2, 9);
+        const newBlock = {
+            id: id,
+            type: type,
+            content: '',
+            options: ['', '', '', ''],
+            correct: '',
+            parentId: parentId
+        };
+        blocks.push(newBlock);
+        renderWorkspace();
+    }
+
+    // بناء واجهة العمل بناءً على المصفوفة
+    function renderWorkspace() {
+        const container = document.getElementById('blocks-container');
+        container.innerHTML = '';
+
+        // أولاً: عرض العناصر الأساسية (غير التابعة)
+        blocks.filter(b => b.parentId === null).forEach((b, index) => {
+            container.appendChild(createBlockMarkup(b, index));
+            
+            // إذا كان "قطعة"، ابحث عن الأسئلة التابعة لها واعرضها مباشرة تحتها
+            if(b.type === 'passage') {
+                const children = blocks.filter(child => child.parentId === b.id);
+                children.forEach((child) => {
+                    const childIndex = blocks.indexOf(child);
+                    const childEl = createBlockMarkup(child, childIndex);
+                    childEl.style.marginRight = "80px"; // مباعدة لإظهار التبعية
+                    childEl.style.width = "calc(100% - 80px)";
+                    container.appendChild(childEl);
+                });
+
+                // زر إضافة سؤال تابع للقطعة
+                const addSubBtn = document.createElement('button');
+                addSubBtn.className = "btn btn-add";
+                addSubBtn.style.width = "280px";
+                addSubBtn.style.marginRight = "80px";
+                addSubBtn.style.marginBottom = "60px";
+                addSubBtn.innerText = "➕ إضافة سؤال لهذه القطعة";
+                addSubBtn.onclick = () => addBlock('mcq', b.id);
+                container.appendChild(addSubBtn);
+            }
+        });
+    }
+
+    // دالة توليد الـ HTML لكل صندوق
+    function createBlockMarkup(b, i) {
+        const div = document.createElement('div');
+        div.className = `block-card block-${b.type}`;
+        
+        let typeLabel = b.type === 'passage' ? 'قطعة نصية' : (b.type === 'mcq' ? 'سؤال اختياري' : 'سؤال مقالي');
+        
+        let html = `
+            <span class="block-badge">${typeLabel}</span>
+            <div class="delete-btn" onclick="removeBlock(${i})">حذف 🗑️</div>
+            <div style="font-weight: 800; margin-bottom: 15px; font-size: 1.1rem;">محتوى السؤال أو النص:</div>
+            <textarea placeholder="اكتب هنا..." oninput="blocks[${i}].content=this.value">${b.content}</textarea>
+        `;
+
+        if(b.type === 'mcq') {
+            html += `
+                <div class="options-grid">
+                    ${b.options.map((opt, oi) => `
+                        <div>
+                            <label style="font-size: 0.8rem; font-weight: 700;">الخيار ${oi+1}</label>
+                            <input type="text" value="${opt}" oninput="blocks[${i}].options[${oi}]=this.value" placeholder="اكتب الخيار هنا...">
+                        </div>
+                    `).join('')}
+                </div>
+                <div style="margin-top: 25px;">
+                    <label style="font-weight: 800; color: var(--primary);">🎯 حدد الإجابة الصحيحة (للتصحيح التلقائي):</label>
+                    <select style="margin-top: 10px;" onfocus="refreshSelect(this, ${i})" onchange="blocks[${i}].correct=this.value">
+                        <option value="">-- اختر من القائمة --</option>
+                        ${b.options.filter(o => o.trim() !== "").map(o => `<option value="${o}" ${b.correct === o ? 'selected' : ''}>${o}</option>`).join('')}
+                    </select>
+                </div>
+            `;
+        }
+        div.innerHTML = html;
+        return div;
+    }
+
+    function removeBlock(index) {
+        const blockId = blocks[index].id;
+        // حذف السؤال وأي أسئلة تابعة له
+        blocks = blocks.filter(b => b.id !== blockId && b.parentId !== blockId);
+        renderWorkspace();
+    }
+
+    function refreshSelect(selectEl, index) {
+        const b = blocks[index];
+        let optionsHtml = '<option value="">-- اختر من القائمة --</option>';
+        b.options.forEach(o => {
+            if(o.trim() !== "") {
+                optionsHtml += `<option value="${o}" ${b.correct === o ? 'selected' : ''}>${o}</option>`;
+            }
+        });
+        selectEl.innerHTML = optionsHtml;
+    }
+
+    // الوظيفة الكبرى: النشر والربط
+    async function publishExam() {
+        const title = document.getElementById('ex-title-input').value;
+        const code = document.getElementById('ex-code-input').value;
+        const time = document.getElementById('ex-time-input').value;
+
+        if(!title || !code) return alert("❌ خطأ: يرجى كتابة عنوان الاختبار وكود المادة!");
+        if(blocks.length === 0) return alert("❌ خطأ: لا يمكن نشر اختبار فارغ!");
+
+        try {
+            if (!currentUserId) return alert("يجب تسجيل الدخول أولاً.");
+            // 1. التعامل مع كود المادة (تجنب تكرار الكود) + ربط المعلم
+            let { data: sub } = await _supabase.from('subjects').select('id').eq('access_code', code).maybeSingle();
+            
+            let subjectId;
+            if (sub) {
+                subjectId = sub.id;
+                await _supabase.from('subjects').update({ teacher_id: currentUserId }).eq('id', subjectId);
+            } else {
+                const { data: newSub, error: sErr } = await _supabase.from('subjects').insert([{ 
+                    subject_name: title, 
+                    access_code: code,
+                    teacher_id: currentUserId
+                }]).select();
+                if(sErr) throw sErr;
+                subjectId = newSub[0].id;
+            }
+
+            // 2. إدخال الاختبار الرئيسي وتخزين الـ Layout (JSON)
+            const { data: exam, error: eErr } = await _supabase.from('exams').insert([{ 
+                title: title,
+                subject_id: subjectId,
+                exam_layout: { blocks: blocks, duration: time }
+            }]).select();
+            
+            if(eErr) throw eErr;
+
+            // 3. تخزين الأسئلة بشكل منفصل للأرشفة والنتائج
+            const quizData = blocks.filter(b => b.type !== 'passage').map(b => ({
+                exam_id: exam[0].id,
+                question_text: b.content,
+                q_type: b.type,
+                options: b.options,
+                correct_answer: b.correct,
+                id: b.id
+            }));
+            
+            const { error: qErr } = await _supabase.from('quizzes').insert(quizData);
+            if(qErr) throw qErr;
+
+            // 4. عرض الروابط النهائية
+            const baseUrl = window.location.href.substring(0, window.location.href.lastIndexOf('/'));
+            document.getElementById('res-student-url').innerText = `${baseUrl}/exam_page.html?eid=${exam[0].id}`;
+            document.getElementById('res-admin-url').innerText = `${baseUrl}/admin.html?eid=${exam[0].id}`;
+            
+            document.getElementById('success-modal').style.display = 'flex';
+
+        } catch (err) {
+            console.error("Critical Error:", err);
+            alert("حدث خطأ تقني: " + err.message);
+        }
+    }
+
+    function copyText(id) {
+        const text = document.getElementById(id).innerText;
+        navigator.clipboard.writeText(text);
+        alert("✅ تم نسخ الرابط بنجاح!");
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة التحكم | إدارة نتائج الطلاب 2026</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='grad' x1='0%25' y1='0%25' x2='100%25' y2='100%25'><stop offset='0%25' style='stop-color:%232563eb;stop-opacity:1' /><stop offset='100%25' style='stop-color:%231d4ed8;stop-opacity:1' /></linearGradient></defs><circle cx='50' cy='50' r='45' fill='url(%23grad)'/><text x='50' y='40' font-family='Arial, sans-serif' font-size='24' font-weight='900' fill='white' text-anchor='middle'>MaaS</text><text x='50' y='65' font-family='Arial, sans-serif' font-size='8' font-weight='600' fill='white' text-anchor='middle'>قياسات ذكية</text></svg>">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='grad' x1='0%25' y1='0%25' x2='100%25' y2='100%25'><stop offset='0%25' style='stop-color:%234361ee;stop-opacity:1' /><stop offset='100%25' style='stop-color:%233f37c9;stop-opacity:1' /></linearGradient></defs><rect width='100' height='100' rx='20' fill='url(%23grad)'/><text x='50' y='65' font-family='Arial, sans-serif' font-size='40' font-weight='900' fill='white' text-anchor='middle'>MaaS</text></svg>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --bg-main: #f9fafb;
+            --sidebar-bg: #1f2937;
+            --primary: #2563eb;
+            --success: #16a34a;
+            --warning: #ea580c;
+            --danger: #dc2626;
+            --card-white: #ffffff;
+            --text-dark: #1f2937;
+            --text-light: #6b7280;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: var(--bg-main);
+            margin: 0;
+            display: flex;
+            min-height: 100vh;
+            color: var(--text-dark);
+        }
+
+        /* القائمة الجانبية (Sidebar) */
+        .admin-sidebar {
+            width: 320px;
+            background: var(--sidebar-bg);
+            color: white;
+            padding: 40px 20px;
+            display: flex;
+            flex-direction: column;
+            position: sticky;
+            top: 0;
+            height: 100vh;
+        }
+
+        .admin-sidebar h2 { font-weight: 900; font-size: 1.6rem; margin-bottom: 40px; text-align: center; color: var(--primary); }
+
+        .nav-link {
+            padding: 15px 20px;
+            border-radius: 12px;
+            color: #cbd5e1;
+            text-decoration: none;
+            margin-bottom: 10px;
+            transition: 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: 700;
+        }
+
+        .nav-link:hover, .nav-link.active { background: rgba(67, 97, 238, 0.1); color: white; border-right: 4px solid var(--primary); }
+
+        /* منطقة المحتوى الرئيسية */
+        .admin-main { flex: 1; padding: 50px; }
+
+        .header-section { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 50px; }
+        .header-title h1 { font-weight: 900; margin: 0; font-size: 2rem; color: var(--text-dark); }
+        .header-title p { color: var(--text-light); margin-top: 5px; }
+
+        /* بطاقات الإحصائيات */
+        .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; margin-bottom: 50px; }
+        .stat-card {
+            background: var(--card-white);
+            padding: 30px;
+            border-radius: 25px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.02);
+            border-bottom: 6px solid var(--primary);
+            text-align: center;
+        }
+        .stat-card h3 { font-size: 0.9rem; color: var(--text-light); margin: 0; }
+        .stat-card .value { font-size: 2.5rem; font-weight: 900; margin-top: 10px; color: var(--text-dark); }
+
+        /* جدول البيانات */
+        .data-card {
+            background: var(--card-white);
+            border-radius: 30px;
+            padding: 40px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.03);
+            border: 1px solid #e2e8f0;
+        }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th { text-align: right; padding: 20px; color: var(--text-light); font-weight: 800; border-bottom: 2px solid #f1f5f9; }
+        td { padding: 20px; border-bottom: 1px solid #f8fafc; font-weight: 700; vertical-align: middle; }
+
+        .status-pill {
+            padding: 6px 15px;
+            border-radius: 10px;
+            font-size: 0.8rem;
+            font-weight: 800;
+        }
+        .pill-pending { background: #fffbeb; color: #b45309; }
+        .pill-approved { background: #ecfdf5; color: #059669; }
+
+        .btn-grade {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 12px;
+            cursor: pointer;
+            font-family: 'Cairo';
+            font-weight: 700;
+            transition: 0.3s;
+        }
+        .btn-grade:hover { background: var(--secondary); transform: scale(1.05); }
+
+        /* نافذة التصحيح (Grading Modal) */
+        .modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.75);
+            backdrop-filter: blur(8px);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .modal-body {
+            background: white;
+            width: 100%;
+            max-width: 850px;
+            max-height: 90vh;
+            border-radius: 40px;
+            padding: 50px;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        .answer-block {
+            background: #f8fafc;
+            padding: 25px;
+            border-radius: 20px;
+            margin-bottom: 25px;
+            border-right: 8px solid var(--primary);
+        }
+        .answer-block h4 { margin: 0 0 10px 0; font-weight: 800; color: var(--primary); }
+        .answer-block p { margin: 0; font-size: 1.1rem; line-height: 1.6; }
+
+        .grading-footer {
+            background: #f1f5f9;
+            padding: 30px;
+            border-radius: 25px;
+            margin-top: 30px;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+        input[type="number"] { width: 120px; padding: 15px; border-radius: 15px; border: 2px solid #cbd5e1; font-weight: 900; font-size: 1.2rem; text-align: center; }
+    </style>
+</head>
+<body>
+
+    <aside class="admin-sidebar">
+        <h2>إدارة الاختبارات</h2>
+        <nav>
+            <a href="#" class="nav-link active">📊 نتائج الطلاب</a>
+            <a href="#" class="nav-link">📝 تعديل الاختبار</a>
+            <a href="#" class="nav-link">⚙️ الإعدادات</a>
+        </nav>
+        <div style="margin-top: auto; padding: 20px; background: rgba(255,255,255,0.05); border-radius: 15px; font-size: 0.8rem;">
+            المعرف الحالي: <br> <span id="sidebar-eid" style="color: var(--primary); font-family: monospace;">--</span>
+        </div>
+    </aside>
+
+    <main class="admin-main">
+        <header class="header-section">
+            <div class="header-title">
+                <h1 id="exam-title-header">جاري تحميل البيانات...</h1>
+                <p>متابعة أداء الطلاب ورصد الدرجات النهائية</p>
+            </div>
+            <button class="btn-grade" style="background: var(--success); padding: 15px 30px;" onclick="loadAdminData()">تحديث البيانات 🔄</button>
+        </header>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <h3>إجمالي المسلمين</h3>
+                <div class="value" id="stat-total">0</div>
+            </div>
+            <div class="stat-card" style="border-color: var(--warning);">
+                <h3>بانتظار التصحيح</h3>
+                <div class="value" id="stat-pending" style="color: var(--warning);">0</div>
+            </div>
+            <div class="stat-card" style="border-color: var(--success);">
+                <h3>تم رصدها</h3>
+                <div class="value" id="stat-done" style="color: var(--success);">0</div>
+            </div>
+        </div>
+
+        <div class="data-card">
+            <table>
+                <thead>
+                    <tr>
+                        <th>اسم الطالب</th>
+                        <th>وقت التسليم</th>
+                        <th>الحالة</th>
+                        <th>الدرجة</th>
+                        <th>الإجراءات</th>
+                    </tr>
+                </thead>
+                <tbody id="admin-table-body">
+                    </tbody>
+            </table>
+        </div>
+    </main>
+
+    <!-- Export Section -->
+    <div class="export-section" style="margin-top: 30px; padding: 20px; background: #f8fafc; border-radius: 15px; border: 2px solid #e2e8f0;">
+        <h3 style="margin-bottom: 15px; color: var(--primary); font-weight: 800;">📊 تصدير النتائج</h3>
+        <div style="display: flex; gap: 15px; flex-wrap: wrap;">
+            <button class="btn btn-primary" onclick="exportToExcel()" style="background: var(--success); flex: 1;">
+                📊 نسخ Excel مع رسم بياني
+            </button>
+            <button class="btn btn-primary" onclick="exportToPDF()" style="background: var(--danger); flex: 1;">
+                📄 نسخ PDF تقرير
+            </button>
+            <button class="btn btn-primary" onclick="printResults()" style="background: var(--warning); flex: 1;">
+                🖨️ طباعة النتائج
+            </button>
+        </div>
+    </div>
+
+    <div class="modal" id="grading-modal">
+        <div class="modal-body">
+            <h2 id="modal-student-name" style="margin-top: 0; color: var(--primary);">تصحيح إجابات الطالب</h2>
+            <hr style="opacity: 0.1; margin: 25px 0;">
+            
+            <div id="student-answers-list">
+                </div>
+
+            <div class="grading-footer">
+                <div style="flex: 1;">
+                    <label style="display: block; font-weight: 800; margin-bottom: 5px;">الدرجة النهائية المستحقة:</label>
+                    <input type="number" id="final-score-input" placeholder="00">
+                </div>
+                <button class="btn-grade" id="save-score-btn" style="padding: 20px 40px; font-size: 1.1rem;">اعتماد وحفظ الدرجة ✅</button>
+                <button class="btn-grade" style="background: var(--danger); padding: 20px;" onclick="closeModal()">إغلاق</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+    const _supabase = supabase.createClient('https://hnldjfcvztnrhkwjmetf.supabase.co', 'sb_publishable_ldtY51QgRs0yg8sxnqhIkA_0qKvVXMU');
+    const eid = new URLSearchParams(window.location.search).get('eid');
+    
+    let submissions = [];
+    let examQuestions = [];
+
+    async function loadAdminData() {
+        if (!eid) return alert("معرف الاختبار مفقود في الرابط!");
+        document.getElementById('sidebar-eid').innerText = eid;
+
+        // 1. جلب معلومات الاختبار والأسئلة
+        const { data: exam } = await _supabase.from('exams').select('title').eq('id', eid).single();
+        if (exam) document.getElementById('exam-title-header').innerText = exam.title;
+
+        const { data: questions } = await _supabase.from('quizzes').select('*').eq('exam_id', eid);
+        examQuestions = questions || [];
+
+        // 2. جلب ردود الطلاب المرتبطة بهذا الاختبار فقط
+        const { data: results, error } = await _supabase.from('student_results')
+            .select('*')
+            .eq('exam_id', eid)
+            .order('submitted_at', { ascending: false });
+
+        if (error) return console.error(error);
+        
+        submissions = results || [];
+        renderTable();
+    }
+
+    function renderTable() {
+        const tbody = document.getElementById('admin-table-body');
+        tbody.innerHTML = submissions.map(s => `
+            <tr>
+                <td>${s.student_name}</td>
+                <td>${new Date(s.submitted_at).toLocaleString('ar-EG')}</td>
+                <td>
+                    <span class="status-pill ${s.status === 'approved' ? 'pill-approved' : 'pill-pending'}">
+                        ${s.status === 'approved' ? '✅ مكتمل' : '⏳ قيد المراجعة'}
+                    </span>
+                </td>
+                <td style="font-size: 1.3rem; font-weight: 900; color: var(--primary);">
+                    ${s.score !== null ? s.score : '--'}
+                </td>
+                <td>
+                    <button class="btn-grade" onclick="openGradingModal('${s.id}')">مراجعة وتصحيح</button>
+                </td>
+            </tr>
+        `).join('');
+
+        // تحديث الإحصائيات
+        document.getElementById('stat-total').innerText = submissions.length;
+        document.getElementById('stat-pending').innerText = submissions.filter(x => x.status === 'pending').length;
+        document.getElementById('stat-done').innerText = submissions.filter(x => x.status === 'approved').length;
+    }
+
+    function openGradingModal(sid) {
+        const student = submissions.find(x => x.id === sid);
+        document.getElementById('modal-student-name').innerText = "مراجعة إجابات: " + student.student_name;
+        document.getElementById('final-score-input').value = student.score || "";
+
+        const listCont = document.getElementById('student-answers-list');
+        listCont.innerHTML = examQuestions.map(q => {
+            const studentAns = student.answers && student.answers[q.id] ? student.answers[q.id] : "لم يقم الطالب بالإجابة";
+            const isCorrect = (q.q_type === 'mcq' && q.correct_answer === studentAns);
+            
+            return `
+                <div class="answer-block" style="border-right-color: ${isCorrect ? 'var(--success)' : 'var(--primary)'}">
+                    <h4>السؤال: ${q.question_text}</h4>
+                    <p><strong>إجابة الطالب:</strong> <span style="color: ${isCorrect ? 'var(--success)' : 'inherit'}">${studentAns}</span></p>
+                    ${q.q_type === 'mcq' ? `<small style="display:block; margin-top:5px; color:var(--text-light)">الإجابة النموذجية: ${q.correct_answer}</small>` : ''}
+                </div>
+            `;
+        }).join('');
+
+        document.getElementById('grading-modal').style.display = 'flex';
+        document.getElementById('save-score-btn').onclick = () => saveStudentScore(sid);
+    }
+
+    async function saveStudentScore(sid) {
+        const score = document.getElementById('final-score-input').value;
+        if (score === "") return alert("يرجى إدخال الدرجة أولاً");
+
+        const { error } = await _supabase.from('student_results')
+            .update({ 
+                score: parseFloat(score), 
+                status: 'approved' 
+            })
+            .eq('id', sid);
+
+        if (!error) {
+            alert("تم حفظ الدرجة بنجاح، ستظهر للطالب فوراً!");
+            closeModal();
+            loadAdminData();
+        } else {
+            alert("خطأ أثناء الحفظ: " + error.message);
+        }
+    }
+
+    function closeModal() {
+        document.getElementById('grading-modal').style.display = 'none';
+    }
+
+    // Export Functions
+    function exportToExcel() {
+        if (submissions.length === 0) {
+            alert('❌ لا توجد نتائج لتصديرها!');
+            return;
+        }
+
+        const examTitle = document.getElementById('exam-title-header').innerText;
+        
+        // Create CSV content
+        let csvContent = '\ufeff'; // UTF-8 BOM for Arabic
+        csvContent += 'تقرير نتائج الاختبار\n';
+        csvContent += 'عنوان الاختبار,' + examTitle + '\n';
+        csvContent += 'تاريخ التصدير,' + new Date().toLocaleDateString('ar-SA') + '\n';
+        csvContent += '\n';
+        csvContent += 'اسم الطالب,وقت التسليم,الحالة,الدرجة,النسبة المئوية\n';
+        
+        submissions.forEach(student => {
+            const status = student.status === 'approved' ? 'مكتمل' : 'قيد المراجعة';
+            const score = student.score || 0;
+            const percentage = student.score ? (student.score * 100 / 100).toFixed(2) : '0';
+            
+            csvContent += `"${student.student_name}","${new Date(student.submitted_at).toLocaleString('ar-EG')}","${status}","${score}","${percentage}%"\n`;
+        });
+
+        // Statistics
+        csvContent += '\n';
+        csvContent += 'إجمالي المسلمين,' + submissions.length + '\n';
+        csvContent += 'تم التصحيح,' + submissions.filter(x => x.status === 'approved').length + '\n';
+        csvContent += 'قيد المراجعة,' + submissions.filter(x => x.status === 'pending').length + '\n';
+        
+        const approvedStudents = submissions.filter(x => x.status === 'approved');
+        if (approvedStudents.length > 0) {
+            const avgScore = (approvedStudents.reduce((sum, s) => sum + (s.score || 0), 0) / approvedStudents.length).toFixed(2);
+            csvContent += 'متوسط الدرجات,' + avgScore + '\n';
+        }
+
+        // Create and download Excel file
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        const url = URL.createObjectURL(blob);
+        link.setAttribute('href', url);
+        link.setAttribute('download', `نتائج_${examTitle}_${new Date().toISOString().split('T')[0]}.csv`);
+        link.style.visibility = 'hidden';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        
+        alert('✅ تم تصدير ملف Excel بنجاح!');
+    }
+
+    function exportToPDF() {
+        if (submissions.length === 0) {
+            alert('❌ لا توجد نتائج لتصديرها!');
+            return;
+        }
+
+        const examTitle = document.getElementById('exam-title-header').innerText;
+        
+        // Create printable content
+        let content = `
+            <html dir="rtl">
+            <head>
+                <meta charset="UTF-8">
+                <title>تقرير نتائج الاختبار</title>
+                <style>
+                    body { font-family: 'Cairo', sans-serif; margin: 20px; line-height: 1.6; }
+                    .header { text-align: center; border-bottom: 3px solid #4361ee; padding-bottom: 20px; margin-bottom: 30px; }
+                    .stats { background: #f8fafc; padding: 15px; border-radius: 10px; margin-bottom: 30px; }
+                    .table { width: 100%; border-collapse: collapse; margin-bottom: 30px; }
+                    .table th { background: #4361ee; color: white; padding: 12px; text-align: right; }
+                    .table td { padding: 12px; border-bottom: 1px solid #e2e8f0; }
+                    .approved { color: #10b981; font-weight: bold; }
+                    .pending { color: #f59e0b; font-weight: bold; }
+                    .score { font-size: 1.2rem; font-weight: bold; color: #4361ee; }
+                </style>
+            </head>
+            <body>
+                <div class="header">
+                    <h1>تقرير نتائج الاختبار</h1>
+                    <h2>${examTitle}</h2>
+                    <p>منصة القياسات الذكية - MaaS</p>
+                    <p>تاريخ التصدير: ${new Date().toLocaleDateString('ar-SA')}</p>
+                </div>
+                
+                <div class="stats">
+                    <h3>إحصائيات النتائج:</h3>
+                    <p>إجمالي الطلاب: ${submissions.length}</p>
+                    <p>تم التصحيح: ${submissions.filter(x => x.status === 'approved').length}</p>
+                    <p>قيد المراجعة: ${submissions.filter(x => x.status === 'pending').length}</p>
+                </div>
+                
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>اسم الطالب</th>
+                            <th>وقت التسليم</th>
+                            <th>الحالة</th>
+                            <th>الدرجة</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+        `;
+
+        submissions.forEach(student => {
+            const status = student.status === 'approved' ? 'مكتمل' : 'قيد المراجعة';
+            const statusClass = student.status === 'approved' ? 'approved' : 'pending';
+            const score = student.score || '--';
+            
+            content += `
+                <tr>
+                    <td>${student.student_name}</td>
+                    <td>${new Date(student.submitted_at).toLocaleString('ar-EG')}</td>
+                    <td class="${statusClass}">${status}</td>
+                    <td class="score">${score}</td>
+                </tr>
+            `;
+        });
+
+        content += `
+                    </tbody>
+                </table>
+                
+                <div style="margin-top: 50px; text-align: center; color: #64748b;">
+                    <p>تم إنشاء هذا التقرير بواسطة منصة MaaS للقياسات الذكية</p>
+                </div>
+            </body>
+            </html>
+        `;
+
+        // Create and download PDF
+        const printWindow = window.open('', '_blank');
+        printWindow.document.write(content);
+        printWindow.document.close();
+        printWindow.print();
+    }
+
+    function printResults() {
+        exportToPDF();
+    }
+
+    // التشغيل الأولي
+    loadAdminData();
+</script>
+</body>
+</html>
